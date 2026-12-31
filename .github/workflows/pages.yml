@@ -1,0 +1,36 @@
+# Looks once more that nothing unfinished is on the pages, and publishes them. In Settings, Pages, the source has to be "GitHub Actions"
+name: Publish
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.out.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v6
+      - name: Nothing unfinished, and every page is there
+        run: |
+          if grep -rnE 'PENDING|class="preview"' --include='*.html' .; then echo 'Not finished: nothing is published'; exit 1; fi
+          for f in index.html privacy/index.html support/index.html; do grep -qE 'mailto:[^"]+@[^"]+"' "$f" || { echo "$f has no address to write to"; exit 1; }; done
+      - name: Only what belongs on the website
+        run: mkdir _site && cp -r index.html robots.txt .nojekyll privacy support games assets _site/
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+      - id: out
+        uses: actions/deploy-pages@v4
